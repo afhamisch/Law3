@@ -1,0 +1,9 @@
+{
+  "name": "afh-daily-agents",
+  "version": "1.0.0",
+  "description": "Three-agent daily workflow system for The Law Office of Alan F. Hamisch. Automates court notice monitoring, morning briefing delivery, and email response and scheduling.",
+  "author": {
+    "name": "Alan F. Hamisch, Esq."
+  },
+  "keywords": ["litigation", "clio", "gmail", "scheduling", "court-monitor", "morning-briefing"]
+}
