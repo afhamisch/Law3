@@ -28,6 +28,13 @@ Runs all three in sequence with a combined summary at the end.
 
 **Trigger:** "run all agents" or "morning run"
 
+## Audio Extractor app
+
+The `audio-extractor/` folder contains a standalone web app that extracts the
+audio from any video — upload a file or paste a URL (YouTube, direct links,
+etc.) and get back an MP3 or M4A. See `audio-extractor/README.md` for setup
+and usage.
+
 ## Required connections
 
 - Gmail (Google MCP)

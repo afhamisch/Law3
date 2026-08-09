@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Extractor</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1a2233; --muted: #64748b;
+    --accent: #1d4ed8; --accent-hover: #1e40af; --border: #e2e8f0;
+    --error: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a; --card: #1e293b; --ink: #e2e8f0; --muted: #94a3b8;
+      --accent: #3b82f6; --accent-hover: #60a5fa; --border: #334155;
+      --error: #f87171;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 2rem; width: 100%; max-width: 540px;
+    box-shadow: 0 4px 24px rgba(0,0,0,.06);
+  }
+  h1 { font-size: 1.4rem; margin-bottom: .35rem; }
+  p.sub { color: var(--muted); font-size: .92rem; margin-bottom: 1.4rem; }
+  .tabs { display: flex; gap: .5rem; margin-bottom: 1.2rem; }
+  .tab {
+    flex: 1; padding: .6rem; border: 1px solid var(--border); border-radius: 8px;
+    background: none; color: var(--ink); font-size: .95rem; cursor: pointer;
+  }
+  .tab.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .drop {
+    border: 2px dashed var(--border); border-radius: 10px; padding: 2rem 1rem;
+    text-align: center; color: var(--muted); cursor: pointer; transition: border-color .15s;
+  }
+  .drop.dragover, .drop:hover { border-color: var(--accent); }
+  .drop strong { color: var(--ink); }
+  input[type=file] { display: none; }
+  input[type=url] {
+    width: 100%; padding: .7rem .9rem; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--ink); font-size: .95rem;
+  }
+  .formats { display: flex; gap: 1.4rem; margin: 1.2rem 0; align-items: center; }
+  .formats span { color: var(--muted); font-size: .9rem; }
+  label.radio { display: flex; align-items: center; gap: .4rem; cursor: pointer; font-size: .95rem; }
+  button.go {
+    width: 100%; padding: .8rem; border: none; border-radius: 8px;
+    background: var(--accent); color: #fff; font-size: 1rem; font-weight: 600;
+    cursor: pointer;
+  }
+  button.go:hover { background: var(--accent-hover); }
+  button.go:disabled { opacity: .6; cursor: wait; }
+  .status { margin-top: 1rem; font-size: .92rem; color: var(--muted); min-height: 1.3em; text-align: center; }
+  .status.error { color: var(--error); }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid var(--muted);
+    border-top-color: transparent; border-radius: 50%; vertical-align: -2px;
+    margin-right: .45rem; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎵 Audio Extractor</h1>
+  <p class="sub">Pull the audio out of any video — upload a file or paste a link.</p>
+
+  <div class="tabs">
+    <button type="button" class="tab active" data-panel="file-panel">Upload a file</button>
+    <button type="button" class="tab" data-panel="url-panel">Paste a URL</button>
+  </div>
+
+  <form id="form">
+    <div class="panel active" id="file-panel">
+      <div class="drop" id="drop">
+        <strong>Choose a video</strong> or drag &amp; drop it here<br>
+        <span id="file-name">MP4, MOV, AVI, MKV, WMV, WebM …</span>
+      </div>
+      <input type="file" id="video" name="video"
+             accept="video/*,.mkv,.wmv,.flv,.ts,.vob">
+    </div>
+
+    <div class="panel" id="url-panel">
+      <input type="url" id="url" name="url"
+             placeholder="https://www.youtube.com/watch?v=… or a direct video link">
+    </div>
+
+    <div class="formats">
+      <span>Save as:</span>
+      <label class="radio"><input type="radio" name="format" value="mp3" checked> MP3</label>
+      <label class="radio"><input type="radio" name="format" value="m4a"> M4A (MP4 audio)</label>
+    </div>
+
+    <button class="go" id="go" type="submit">Extract audio</button>
+    <div class="status" id="status"></div>
+  </form>
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.panel');
+  let mode = 'file-panel';
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.classList.toggle('active', x === t));
+    mode = t.dataset.panel;
+    panels.forEach(p => p.classList.toggle('active', p.id === mode));
+    setStatus('');
+  }));
+
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('video');
+  const fileName = document.getElementById('file-name');
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('dragover');
+    if (e.dataTransfer.files.length) { fileInput.files = e.dataTransfer.files; showFile(); }
+  });
+  fileInput.addEventListener('change', showFile);
+  function showFile() {
+    if (fileInput.files.length) fileName.textContent = fileInput.files[0].name;
+  }
+
+  const statusEl = document.getElementById('status');
+  const goBtn = document.getElementById('go');
+  function setStatus(msg, isError = false, busy = false) {
+    statusEl.className = 'status' + (isError ? ' error' : '');
+    statusEl.innerHTML = (busy ? '<span class="spinner"></span>' : '') + msg;
+  }
+
+  document.getElementById('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append('format', document.querySelector('input[name=format]:checked').value);
+
+    if (mode === 'file-panel') {
+      if (!fileInput.files.length) return setStatus('Pick a video file first.', true);
+      fd.append('video', fileInput.files[0]);
+    } else {
+      const url = document.getElementById('url').value.trim();
+      if (!url) return setStatus('Paste a video URL first.', true);
+      fd.append('url', url);
+    }
+
+    goBtn.disabled = true;
+    setStatus('Extracting audio… this can take a bit for long videos.', false, true);
+    try {
+      const res = await fetch('/extract', { method: 'POST', body: fd });
+      if (!res.ok) {
+        const text = await res.text();
+        const match = text.match(/<p>([^<]+)<\/p>/);
+        throw new Error(match ? match[1] : res.statusText);
+      }
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const nameMatch = disposition.match(/filename\*?=(?:UTF-8'')?"?([^\";]+)/i);
+      const name = nameMatch ? decodeURIComponent(nameMatch[1]) : 'audio';
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setStatus('Done — your download should start automatically. ✅');
+    } catch (err) {
+      setStatus(err.message, true);
+    } finally {
+      goBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
